@@ -1,0 +1,48 @@
+import { BlockItem } from "structs.slint";
+import { ColorBlock } from "color_block.slint";
+import { Theme } from "theme.slint";
+
+export component Canvas inherits Rectangle {
+    in property <[BlockItem]> blocks;
+    in property <string> title;
+
+    property <length> step: 24px;
+    property <int> dot-cols: Math.ceil(self.width / step) + 1;
+    property <int> dot-rows: Math.ceil(self.height / step) + 1;
+
+    background: Theme.panel-bg;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Theme.panel-border;
+    clip: true;
+
+    // Точечная сетка
+    for n in dot-cols * dot-rows: Rectangle {
+        x: 19px + Math.mod(n, dot-cols) * step;
+        y: 19px + Math.floor(n / dot-cols) * step;
+        width: 3px;
+        height: 3px;
+        border-radius: 1.5px;
+        background: Theme.surface0;
+    }
+
+    for b in blocks: ColorBlock {
+        x: b.pos-x;
+        y: b.pos-y;
+        width: b.width;
+        title: b.title;
+        colors: b.colors;
+        fill: b.fill;
+    }
+
+    // Название открытой палитры
+    Text {
+        x: 15px;
+        y: 12px;
+        text: title;
+        color: Theme.text;
+        font-family: Theme.font-file;
+        font-size: 13px;
+        font-weight: 400;
+    }
+}

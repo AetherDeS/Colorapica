@@ -1,0 +1,45 @@
+import { ColorItem } from "structs.slint";
+import { ColorCard } from "color_card.slint";
+import { Theme } from "theme.slint";
+
+export component ColorBlock inherits Rectangle {
+    in property <string> title;
+    in property <[ColorItem]> colors;
+    in property <color> fill: Theme.block-bg;
+
+    property <length> pad: 14px;
+    property <length> gap: 10px;
+    property <length> card-w: 120px;
+    property <length> card-h: 90px;
+    property <length> header-h: 34px;
+
+    // Сколько карточек помещается в ряд; остальные переносятся вниз
+    property <int> cols: Math.max(1, Math.floor((self.width - 2 * pad + gap) / (card-w + gap)));
+    property <int> rows: Math.max(1, Math.ceil(colors.length / cols));
+
+    height: pad + header-h + rows * (card-h + gap) - gap + pad;
+    background: fill;
+    border-radius: 14px;
+
+    Text {
+        x: pad;
+        y: pad;
+        height: header-h - 6px;
+        text: title;
+        color: Theme.text;
+        font-size: 18px;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+
+    for c[i] in colors: ColorCard {
+        x: pad + Math.mod(i, cols) * (card-w + gap);
+        y: pad + header-h + Math.floor(i / cols) * (card-h + gap);
+        width: card-w;
+        height: card-h;
+        swatch: c.color;
+        outline: fill; // обводка 1px того же цвета, что фон блока
+        hex: c.hex;
+        description: c.description;
+    }
+}

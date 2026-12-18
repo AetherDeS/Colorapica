@@ -1,0 +1,27 @@
+// Структуры повторяют JSON из ТЗ, чтобы позже подключить serde без переделки.
+export struct ColorItem {
+    id: string,
+    hex: string,
+    color: color,
+    title: string,
+    description: string,
+}
+
+export struct BlockItem {
+    id: string,
+    title: string,
+    pos-x: length,
+    pos-y: length,
+    width: length,
+    fill: color,
+    colors: [ColorItem],
+}
+
+// Одна видимая строка дерева проводника
+export struct TreeEntry {
+    name: string,
+    depth: int,
+    is-dir: bool,
+    expanded: bool,
+    selected: bool,
+}

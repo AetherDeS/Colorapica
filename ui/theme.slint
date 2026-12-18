@@ -1,0 +1,27 @@
+// Шрифты вшиваются в приложение. Файлы лежат в ui/fonts/
+import "./fonts/Comfortaa-Regular.ttf";
+import "./fonts/InclusiveSans-Regular.ttf";
+
+// Catppuccin Mocha
+export global Theme {
+    // Палитра
+    out property <color> crust: #11111b;
+    out property <color> mantle: #181825;
+    out property <color> base: #1e1e2e;
+    out property <color> surface0: #313244;
+    out property <color> lavender: #b4befe;
+    out property <color> mauve: #cba6f7;
+    out property <color> text: #cdd6f4;
+    out property <color> red: #f38ba8;
+
+    // Роли
+    out property <color> window-bg: crust;
+    out property <color> panel-bg: mantle;
+    out property <color> panel-border: base;
+    out property <color> hover-bg: base;
+    out property <color> block-bg: base;
+
+    // Шрифты
+    out property <string> font-folder: "Comfortaa";
+    out property <string> font-file: "Inclusive Sans";
+}

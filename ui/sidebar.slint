@@ -1,0 +1,420 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { TreeEntry } from "structs.slint";
+import { EdgedBox } from "edged_box.slint";
+
+component IconButton inherits Rectangle {
+    in property <image> icon;
+    callback clicked();
+
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.hover-bg : transparent;
+
+    Image {
+        source: icon;
+        colorize: Theme.lavender;
+        width: 20px;
+        height: 20px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// Строка дерева: папка или файл, плюс режим переименования
+component TreeLine inherits Rectangle {
+    in property <TreeEntry> entry;
+    in property <bool> renaming;
+    in property <bool> invalid;
+
+    callback activated();
+    callback context(length, length);
+    callback rename-enter(string);
+    callback rename-blur(string);
+    callback rename-cancel();
+    callback rename-edited();
+
+    property <length> indent: entry.depth * 14px;
+
+    height: entry.is-dir ? 20px : 26px;
+
+    edged := EdgedBox {
+        x: indent;
+        width: parent.width - indent;
+        height: parent.height;
+        corner: 8px;
+        corner-top-left: 1px;
+        corner-top-right: 8px;
+        corner-bottom-right: 1px;
+        corner-bottom-left: 8px;
+        // Обводка только слева и сверху, 1px; выбранным бывает только файл
+        edge-left: entry.selected ? 1px : 0px;
+        edge-top: entry.selected ? 1px : 0px;
+        edge-color: Theme.lavender;
+        fill: touch.has-hover ? Theme.hover-bg : Theme.panel-bg;
+
+        if entry.is-dir: HorizontalLayout {
+            padding-left: 2px;
+            spacing: 6px;
+            alignment: start;
+
+            Rectangle {
+                width: 12px;
+
+                Path {
+                    width: 12px;
+                    height: 12px;
+                    y: (parent.height - self.height) / 2;
+                    viewbox-width: 12;
+                    viewbox-height: 12;
+                    commands: entry.expanded ? "M 2 4 L 6 8.5 L 10 4" : "M 4 2 L 8.5 6 L 4 10";
+                    stroke: Theme.mauve;
+                    stroke-width: 1.5px;
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
+                }
+            }
+
+            Text {
+                text: entry.name;
+                color: Theme.lavender;
+                font-family: Theme.font-folder;
+                font-size: 13px;
+                font-weight: 400;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        // Компенсируем сдвиг внутреннего слоя, чтобы текст не прыгал при выборе
+        if !entry.is-dir: Text {
+            x: 7px - edged.edge-left;
+            y: -edged.edge-top;
+            width: edged.width - 14px;
+            height: edged.height;
+            text: entry.name;
+            color: Theme.text;
+            font-family: Theme.font-file;
+            font-size: 13px;
+            font-weight: 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: !renaming;
+        clicked => { root.activated(); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                root.context(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+
+    // Поле переименования поверх строки
+    if renaming: Rectangle {
+        x: indent;
+        width: parent.width - indent;
+        height: parent.height;
+        background: Theme.base;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: invalid ? Theme.red : Theme.lavender;
+
+        TextInput {
+            x: 7px;
+            width: parent.width - 14px;
+            height: parent.height;
+            color: Theme.text;
+            font-family: entry.is-dir ? Theme.font-folder : Theme.font-file;
+            font-size: 13px;
+            font-weight: 400;
+            vertical-alignment: center;
+            selection-background-color: Theme.surface0;
+            selection-foreground-color: Theme.text;
+
+            init => {
+                self.text = entry.name;
+                self.focus();
+                self.select-all();
+            }
+            accepted => { root.rename-enter(self.text); }
+            edited => { root.rename-edited(); }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) {
+                    root.rename-cancel();
+                    accept
+                } else {
+                    reject
+                }
+            }
+            changed has-focus => {
+                if (!self.has-focus) {
+                    root.rename-blur(self.text);
+                }
+            }
+        }
+    }
+}
+
+// Свой скролл: резервирует 12px справа (6px слева + 2px полоса + 4px справа),
+// полоса видна только при переполнении
+component ScrollGutter inherits Rectangle {
+    in property <length> view-height;
+    in property <length> content-height;
+    in-out property <length> offset; // это viewport-y у Flickable (<= 0)
+
+    property <bool> needed: content-height > view-height + 0.5px;
+    property <length> thumb-h: Math.max(24px, self.height * (view-height / Math.max(content-height, 1px)));
+    property <length> travel: Math.max(self.height - thumb-h, 1px);
+    property <length> thumb-y: needed ? (-offset / Math.max(content-height - view-height, 1px)) * travel : 0px;
+    property <length> grab;
+    property <bool> dragging;
+
+    width: 12px;
+
+    // Если элементов стало меньше, возвращаем прокрутку в допустимые границы
+    changed content-height => {
+        root.offset = Math.min(0px, Math.max(root.offset, view-height - content-height));
+    }
+    changed view-height => {
+        root.offset = Math.min(0px, Math.max(root.offset, view-height - content-height));
+    }
+
+    Rectangle {
+        visible: needed;
+        x: 6px;
+        width: 2px;
+        height: parent.height;
+        background: Theme.base;
+        border-radius: 8px;
+
+        Rectangle {
+            y: thumb-y;
+            width: parent.width;
+            height: thumb-h;
+            background: Theme.lavender;
+            border-radius: 8px;
+        }
+    }
+
+    TouchArea {
+        enabled: needed;
+        width: parent.width;
+        height: parent.height;
+
+        moved => {
+            if (self.pressed) {
+                if (!root.dragging) {
+                    root.dragging = true;
+                    root.grab = self.pressed-y - thumb-y;
+                }
+                root.offset = -Math.clamp((self.mouse-y - root.grab) / travel, 0, 1) * Math.max(content-height - view-height, 0px);
+            }
+        }
+        changed pressed => {
+            if (!self.pressed) {
+                root.dragging = false;
+            }
+        }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <[TreeEntry]> rows;
+    in-out property <int> renaming: -1;
+
+    callback row-clicked(int);
+    callback empty-clicked();
+    callback new-file();
+    callback new-folder();
+    callback new-file-root();
+    callback new-folder-root();
+    callback rename-committed(int, string) -> bool;
+    callback delete-row(int);
+
+    // Состояние контекстного меню: 0 - меню строки, 1 - меню пустого места
+    property <int> menu-kind;
+    property <int> menu-row;
+    property <length> menu-x;
+    property <length> menu-y;
+    property <bool> rename-invalid;
+    property <[string]> menu-labels: menu-kind == 0 ? ["Переименовать", "Удалить"] : ["Новая палитра", "Новая папка"];
+
+    background: Theme.panel-bg;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: Theme.panel-border;
+
+    function open-menu(kind: int, row: int, ax: length, ay: length) {
+        root.menu-kind = kind;
+        root.menu-row = row;
+        root.menu-x = ax - root.absolute-position.x;
+        root.menu-y = ay - root.absolute-position.y;
+        menu.show();
+    }
+
+    function run-menu(k: int) {
+        if (root.menu-kind == 0) {
+            if (k == 0) {
+                root.rename-invalid = false;
+                root.renaming = root.menu-row;
+            } else {
+                root.delete-row(root.menu-row);
+            }
+        } else {
+            if (k == 0) {
+                root.new-file-root();
+            } else {
+                root.new-folder-root();
+            }
+        }
+    }
+
+    // Enter: если имя не подошло, поле остаётся открытым и краснеет
+    function commit-enter(i: int, text: string) {
+        if (root.renaming == i) {
+            if (root.rename-committed(i, text)) {
+                root.renaming = -1;
+                root.rename-invalid = false;
+            } else {
+                root.rename-invalid = true;
+            }
+        }
+    }
+
+    // Потеря фокуса: пробуем применить, в любом случае закрываем поле
+    function commit-blur(i: int, text: string) {
+        if (root.renaming == i) {
+            root.rename-committed(i, text);
+            root.renaming = -1;
+            root.rename-invalid = false;
+        }
+    }
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 6px;
+
+            IconButton {
+                icon: Icons.new-file;
+                clicked => { root.new-file(); }
+            }
+
+            IconButton {
+                icon: Icons.new-folder;
+                clicked => { root.new-folder(); }
+            }
+        }
+
+        Rectangle {
+            flick := Flickable {
+                x: 0px;
+                y: 0px;
+                width: parent.width - 12px; // место под скролл зарезервировано всегда
+                height: parent.height;
+                content-height: content.preferred-height;
+
+                // Фон на всю область: клик и правый клик по пустому месту
+                TouchArea {
+                    x: 0px;
+                    y: 0px;
+                    width: flick.width;
+                    height: Math.max(flick.height, flick.content-height);
+
+                    clicked => { root.empty-clicked(); }
+                    pointer-event(e) => {
+                        if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
+                            root.open-menu(1, -1, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                        }
+                    }
+                }
+
+                content := VerticalLayout {
+                    x: 0px;
+                    y: 0px;
+                    width: flick.width;
+                    alignment: start;
+                    spacing: 6px;
+
+                    for item[i] in rows: TreeLine {
+                        entry: item;
+                        renaming: root.renaming == i;
+                        invalid: root.rename-invalid;
+
+                        activated => { root.row-clicked(i); }
+                        context(ax, ay) => { root.open-menu(0, i, ax, ay); }
+                        rename-enter(t) => { root.commit-enter(i, t); }
+                        rename-blur(t) => { root.commit-blur(i, t); }
+                        rename-cancel => {
+                            if (root.renaming == i) {
+                                root.renaming = -1;
+                                root.rename-invalid = false;
+                            }
+                        }
+                        rename-edited => { root.rename-invalid = false; }
+                    }
+                }
+            }
+
+            ScrollGutter {
+                x: parent.width - self.width;
+                y: 0px;
+                height: parent.height;
+                view-height: flick.height;
+                content-height: flick.content-height;
+                offset <=> flick.content-y;
+            }
+        }
+    }
+
+    menu := PopupWindow {
+        x: root.menu-x;
+        y: root.menu-y;
+        width: 168px;
+        height: 68px;
+
+        Rectangle {
+            background: Theme.base;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Theme.surface0;
+
+            VerticalLayout {
+                padding: 4px;
+
+                for label[k] in menu-labels: Rectangle {
+                    height: 30px;
+                    border-radius: 5px;
+                    background: item-touch.has-hover ? Theme.surface0 : transparent;
+
+                    Text {
+                        x: 10px;
+                        y: 0px;
+                        height: parent.height;
+                        text: label;
+                        color: (root.menu-kind == 0 && k == 1) ? Theme.red : Theme.text;
+                        font-family: Theme.font-file;
+                        font-size: 13px;
+                        font-weight: 400;
+                        vertical-alignment: center;
+                    }
+
+                    item-touch := TouchArea {
+                        clicked => { root.run-menu(k); }
+                    }
+                }
+            }
+        }
+    }
+}

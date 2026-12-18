@@ -1,0 +1,56 @@
+import { Sidebar } from "sidebar.slint";
+import { Canvas } from "canvas.slint";
+import { BlockItem, TreeEntry } from "structs.slint";
+import { Theme } from "theme.slint";
+
+// Структуры должны быть экспортированы из главного файла, чтобы их видел Rust
+export { ColorItem, BlockItem, TreeEntry } from "structs.slint";
+
+export component MainWindow inherits Window {
+    title: "Colorapica";
+    icon: @image-url("icons/app.png"); // временная заглушка, замени файл на свою иконку
+    preferred-width: 1000px;
+    preferred-height: 640px;
+    min-width: 640px;
+    min-height: 400px;
+    background: Theme.window-bg;
+
+    in property <[TreeEntry]> rows;
+    in property <string> current-title;
+    in property <[BlockItem]> blocks;
+
+    in-out property <int> renaming-index: -1;
+
+    callback row-clicked(int);
+    callback empty-clicked();
+    callback new-file();
+    callback new-folder();
+    callback new-file-root();
+    callback new-folder-root();
+    callback rename-committed(int, string) -> bool;
+    callback delete-row(int);
+
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+
+        Sidebar {
+            width: 200px;
+            rows: root.rows;
+            renaming <=> root.renaming-index;
+            row-clicked(i) => { root.row-clicked(i); }
+            empty-clicked => { root.empty-clicked(); }
+            new-file => { root.new-file(); }
+            new-folder => { root.new-folder(); }
+            new-file-root => { root.new-file-root(); }
+            new-folder-root => { root.new-folder-root(); }
+            rename-committed(i, t) => { return root.rename-committed(i, t); }
+            delete-row(i) => { root.delete-row(i); }
+        }
+
+        Canvas {
+            title: root.current-title;
+            blocks: root.blocks;
+        }
+    }
+}

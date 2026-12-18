@@ -1,0 +1,42 @@
+import { Theme } from "theme.slint";
+
+export component ColorCard inherits Rectangle {
+    in property <color> swatch;
+    in property <color> outline;
+    in property <string> hex;
+    in property <string> description;
+
+    // Светлый или тёмный текст выбираем по яркости фона
+    property <bool> dark-bg: (swatch.red * 299 + swatch.green * 587 + swatch.blue * 114) / 1000 < 140;
+    property <color> fg: dark-bg ? #ffffff : Theme.crust;
+
+    width: 120px;
+    height: 90px;
+    background: swatch;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: outline;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        padding: 6px;
+
+        Text {
+            text: hex;
+            color: fg;
+            font-size: 14px;
+            font-weight: 600;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: description;
+            color: fg;
+            opacity: 0.8;
+            font-size: 10px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}

@@ -1,0 +1,41 @@
+// Прямоугольник с разной толщиной обводки по сторонам.
+// Внешний прямоугольник залит цветом обводки, внутренний сдвинут на толщину
+// каждой стороны и закрывает середину. Поэтому fill должен быть НЕпрозрачным
+// (прозрачный покажет цвет обводки сквозь себя).
+export component EdgedBox inherits Rectangle {
+    in property <length> edge-left: 0px;
+    in property <length> edge-top: 0px;
+    in property <length> edge-right: 0px;
+    in property <length> edge-bottom: 0px;
+    in property <color> edge-color: #313244;
+    in property <color> fill: #181825;
+    in property <length> corner: 0px;
+    in property <length> corner-top-left: 0px;
+    in property <length> corner-top-right: 0px;
+    in property <length> corner-bottom-left: 0px;
+    in property <length> corner-bottom-right: 0px;
+
+    // Без обводки внешний слой не рисуем, чтобы не было каймы на скруглениях
+    background: (edge-left + edge-top + edge-right + edge-bottom) > 0px ? edge-color : transparent;
+    border-radius: corner;
+    border-top-left-radius: corner-top-left;
+    border-top-right-radius: corner-top-right;
+    border-bottom-left-radius: corner-bottom-left;
+    border-bottom-right-radius: corner-bottom-right;
+
+    Rectangle {
+        x: edge-left;
+        y: edge-top;
+        width: parent.width - edge-left - edge-right + 1px;
+        height: parent.height - edge-top - edge-bottom + 1px;
+        background: fill;
+        // Тот же радиус, что у внешнего: на стороне без обводки края совпадают,
+        // на сторонах с обводкой линия плавно сходит на нет в углах
+        border-radius: corner;
+        border-top-left-radius: 2px;
+        border-bottom-right-radius: 1px;
+        clip: true;
+
+        @children
+    }
+}
